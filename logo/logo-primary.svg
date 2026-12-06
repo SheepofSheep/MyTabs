@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-labelledby="title">
+  <title id="title">MyTabs — an open doorway and a point of departure</title>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="#202124"/>
+  <g transform="translate(64 63) scale(0.78) translate(-64 -64)">
+    <path d="M28 101V64a36 36 0 0 1 72 0v37" stroke="#f5f5f5" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="64" cy="70" r="9" fill="#f5f5f5"/>
+  </g>
+</svg>

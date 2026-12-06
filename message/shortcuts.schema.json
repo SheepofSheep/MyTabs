@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Start Page Portable Shortcuts v1",
+  "description": "Portable shortcut migration document; additional semantic and aggregate limits are enforced by the application.",
+  "type": "object",
+  "required": ["schemaVersion", "type", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "type": { "const": "shortcuts" },
+    "items": {
+      "type": "array",
+      "maxItems": 5500,
+      "items": { "oneOf": [{ "$ref": "#/$defs/shortcut" }, { "$ref": "#/$defs/folder" }] }
+    }
+  },
+  "$defs": {
+    "httpUrl": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 4096,
+      "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s]+$",
+      "format": "uri"
+    },
+    "shortcut": {
+      "type": "object",
+      "required": ["type", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "shortcut" },
+        "title": { "type": "string", "maxLength": 120 },
+        "url": { "$ref": "#/$defs/httpUrl" },
+        "iconUrl": { "$ref": "#/$defs/httpUrl" }
+      }
+    },
+    "folder": {
+      "type": "object",
+      "required": ["type", "title", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "folder" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+        "items": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/shortcut" } }
+      }
+    }
+  }
+}

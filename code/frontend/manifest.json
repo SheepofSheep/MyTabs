@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "MyTabs",
+  "version": "0.1.0",
+  "description": "默认极简、本地优先、可定制的开源浏览器起始页",
+  "chrome_url_overrides": { "newtab": "index.html" },
+  "options_page": "options.html",
+  "action": { "default_title": "MyTabs 设置" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "favicon"],
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

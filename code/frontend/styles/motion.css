@@ -1,0 +1,144 @@
+/* ── 17. 布局编辑 ───────────────────────────────────────────── */
+.editbar{
+  position:fixed;z-index:3;inset-block-start:var(--s4);inset-inline-start:50%;translate:-50% 0;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s2) var(--s3);
+  max-width:calc(100vw - 24px);padding:var(--s2) var(--s3);
+  border:1px solid var(--panel-border);border-radius:var(--r-lg);
+  background:var(--panel-bg-strong);
+  -webkit-backdrop-filter:var(--panel-blur);backdrop-filter:var(--panel-blur);
+  box-shadow:var(--panel-highlight),var(--shadow-3);
+}
+.editbar__title{font-weight:650}
+.editbar__hint{color:var(--ink-3);font-size:var(--t-xs)}
+.editbar label{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--t-sm)}
+html[data-edit="true"] .widget{outline:1px dashed var(--ink-3);outline-offset:8px;border-radius:var(--r-md);cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
+html[data-edit="true"] .widget::before{content:attr(data-label);position:absolute;inset-block-start:-27px;inset-inline-start:0;padding:1px 8px;border-radius:5px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:600;letter-spacing:.06em;white-space:nowrap}
+html[data-edit="true"] .widget:focus-visible{outline:2px solid var(--focus);outline-offset:8px}
+html[data-edit="true"] .widget.is-dragging{opacity:.9;box-shadow:var(--shadow-3)}
+.resize{display:none;position:absolute;inset-block:0;inset-inline-end:-16px;width:16px;cursor:ew-resize;touch-action:none}
+html[data-edit="true"] .widget--search .resize{display:block}
+.resize::after{content:"";position:absolute;inset-block:32%;inset-inline:5px;border-radius:2px;background:var(--ink-3)}
+.guides{position:fixed;inset:0;z-index:2;pointer-events:none}
+.guides i{position:absolute;background:var(--accent);opacity:0;transition:opacity var(--d1)}
+.guides[data-v="true"] i:nth-child(1){inset-block:0;inset-inline-start:var(--gx,50%);width:1px;opacity:.9}
+.guides[data-h="true"] i:nth-child(2){inset-inline:0;inset-block-start:var(--gy,50%);height:1px;opacity:.9}
+
+/* ── 18. 动效：合成器优先，默认静态回退，可独立开关非线性弹簧 ── */
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-motion="reduce"]) .modal{scale:.93;translate:0 10px}
+  html:not([data-motion="reduce"]) .modal[open]:not([data-closing]){scale:1;translate:0 0}
+  @starting-style{html:not([data-motion="reduce"]) .modal[open]:not([data-closing]){scale:.93;translate:0 10px}}
+
+  /* 磁贴悬停与按压：仅驱动 avatar 的 translate / scale，避免全容器重排 */
+  html:not([data-motion="reduce"]) .tile__main:hover .avatar{translate:0 -5px;scale:1.05;box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 14px 26px rgba(16,23,29,.20)}
+  html[data-theme="dark"]:not([data-motion="reduce"]) .tile__main:hover .avatar{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 28px rgba(0,0,0,.52)}
+  html:not([data-motion="reduce"]) .tile__main:active .avatar{translate:0 -1px;scale:.94}
+
+  /* 融入搜索栏的设置图标悬停微旋 */
+  html:not([data-motion="reduce"]):not([data-spring="off"]) .search__settings:hover .icon{rotate:30deg}
+
+  /* 搜索建议弹层自搜索框自然展开（位移用弹簧，透明用单调曲线） */
+  html:not([data-motion="reduce"]) .suggest:not([hidden]){
+    animation:suggest-fade var(--d1) var(--ease-out) both,suggest-move var(--d-spring-snappy) var(--motion-soft) both;
+  }
+
+  /* 首屏组件入场 */
+  html:not([data-motion="reduce"]) .widget{
+    animation:widget-fade var(--d3) var(--ease-out) both,widget-rise var(--d-spring-soft) var(--motion-soft) both;
+  }
+
+  /* 快捷方式浮层打开时的交错渐入（仅在启用非线性动效时触发） */
+  html:not([data-motion="reduce"]):not([data-spring="off"]) .grid.is-stagger > .tile{
+    --stagger-step:20ms;
+    animation:tile-fade 200ms var(--ease-out) both,tile-pop var(--d-spring) var(--motion-ease) both;
+    animation-delay:calc(var(--sibling-index, 1) * var(--stagger-step));
+  }
+  @supports (animation-delay: calc(sibling-index() * 0.1s)){
+    html:not([data-motion="reduce"]):not([data-spring="off"]) .grid.is-stagger > .tile{
+      animation-delay:calc(min(sibling-index(), 14) * var(--stagger-step));
+    }
+  }
+
+  /* 时钟翻牌数字：弹簧自然落位 */
+  html:not([data-motion="reduce"]) .digit--out{animation:digit-out var(--d2) var(--ease-in-out) both}
+  html:not([data-motion="reduce"]) .digit--in{animation:digit-in var(--d-spring-snappy) var(--motion-ease) both}
+
+  /* 空状态入场 */
+  html:not([data-motion="reduce"]) .empty{animation:empty-in 320ms var(--ease-out) both}
+}
+
+@keyframes widget-fade{from{opacity:0}}
+@keyframes widget-rise{from{translate:0 12px;scale:.985}}
+@keyframes suggest-fade{from{opacity:0}}
+@keyframes suggest-move{from{translate:0 -8px;scale:.97}}
+@keyframes tile-fade{from{opacity:0}}
+@keyframes tile-pop{from{translate:0 10px;scale:.90}}
+@keyframes digit-out{to{translate:0 -100%;opacity:.25}}
+@keyframes digit-in{from{translate:0 100%}}
+@keyframes empty-in{from{opacity:0;translate:0 8px}}
+
+@media (prefers-reduced-motion:reduce){
+  :root{--d3:100ms;--d4:100ms;--d5:0ms;--d-spring:100ms;--d-spring-soft:100ms;--d-spring-snappy:100ms;--motion-ease:var(--ease-out);--motion-soft:var(--ease-out);--motion-snappy:var(--ease-out)}
+}
+html[data-motion="reduce"]{
+  --d3:100ms;--d4:100ms;--d5:0ms;--d-spring:100ms;--d-spring-soft:100ms;--d-spring-snappy:100ms;--motion-ease:var(--ease-out);--motion-soft:var(--ease-out);--motion-snappy:var(--ease-out);
+}
+
+/* ── 19. 窄屏 ───────────────────────────────────────────────── */
+@media (max-width:900px){
+  .drawer{margin:auto 0 0;width:100%;height:86dvh;max-height:86dvh;border-inline-start:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0;translate:0 100%}
+  @starting-style{.drawer[open]:not([data-closing]){translate:0 100%}}
+  .drawer::before{content:"";position:absolute;top:8px;left:50%;width:52px;height:5px;margin-inline-start:-26px;border-radius:3px;background:var(--line-2)}
+  .drawer__head{padding-top:var(--s5)}
+  .drawer__body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .rail{flex-direction:row;gap:4px;padding:var(--s2) var(--s3);border-inline-end:0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity}
+  .rail__group{display:contents}
+  .rail__heading{display:none}
+  .rail button{flex:none;scroll-snap-align:start;padding:0 12px}
+  .rail button::before{inset-block:auto 2px;inset-inline:12px;width:auto;height:2.5px}
+  .pane{padding-inline:var(--s4)}
+}
+@media (max-width:560px){
+  .engine__name{display:none}
+  .hint__text:not(.hint__text--short):not(.hint__text--touch){display:none}
+  .hint__text--short{display:block}
+  .hint__presets,.hint__sep{display:none}
+  .edge{justify-content:space-between;padding:var(--s3)}
+  .edge__corner{position:static}
+  .edge__btn-label,.edge__btn kbd{display:none}
+  .board__head{padding-inline:var(--s3)}
+  .board__body{padding-inline:var(--s3)}
+  .board__folder .btn-label{display:none}
+  .row{grid-template-columns:minmax(0,1fr);gap:6px}
+  .row__ctl{justify-content:flex-start}
+  .row__ctl .input{width:100%}
+  .range input{flex:1;width:auto}
+  .presets{grid-template-columns:minmax(0,1fr)}
+  .editbar__hint{display:none}
+  .panel__foot{flex-direction:column;align-items:flex-start}
+  .engine-row{grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:10px 12px}
+  .engine-row__prefix{display:none}
+  .engine-row__ops{min-width:auto}
+}
+
+/* 触屏没有右键：隐藏桌面提示与预设按钮，改用一句触屏提示，常驻入口由「快捷方式」按钮承担 */
+@media (hover:none){
+  .hint__text{display:none!important}
+  .hint__text--touch{display:block!important}
+  .hint__presets,.hint__sep{display:none}
+}
+
+/* ── 20. 高对比与强制颜色 ───────────────────────────────────── */
+@media (prefers-contrast:more){
+  :root{--line:rgba(16,23,29,.3);--line-2:rgba(16,23,29,.6);--ink-3:#3b4650}
+  [data-theme="dark"]{--line:rgba(236,241,245,.3);--line-2:rgba(236,241,245,.6);--ink-3:#b6c0c8}
+}
+@media (forced-colors:active){
+  .search,.suggest,.board,.drawer,.dialog,.menu,.toast,.hint,.edge__btn{outline:1px solid CanvasText}
+  .search:has(.search__input:focus-visible){outline:3px solid Highlight}
+  .avatar,.swatch,.switch,.seg__thumb{forced-color-adjust:none;border:1px solid CanvasText}
+  .range input::-webkit-slider-runnable-track{background:CanvasText}
+  .range input::-moz-range-track{background:CanvasText}
+  .switch[aria-checked="true"],.seg button[aria-checked="true"]{outline:2px solid Highlight}
+  .widget{outline-color:CanvasText}
+}

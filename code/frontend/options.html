@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN" data-page="options">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e8ecef">
+<title>MyTabs · 设置</title>
+<link rel="icon" href="./icons/icon-32.png" type="image/png">
+<script src="./js/boot.js"></script>
+<link rel="stylesheet" href="./styles/tokens.css">
+<link rel="stylesheet" href="./styles/stage.css">
+<link rel="stylesheet" href="./styles/overlays.css">
+<link rel="stylesheet" href="./styles/motion.css">
+</head>
+<body>
+<div class="options-shell" id="options-shell">
+  <header class="drawer__head">
+    <div class="drawer__brand">
+      <svg viewBox="0 0 32 32" width="24" height="24" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#202124"/>
+        <path d="M9 23V16a7 7 0 0 1 14 0v7" stroke="#f5f5f5" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="16" cy="17.2" r="2" fill="#f5f5f5"/>
+      </svg>
+      <div>
+        <h1 class="drawer__title" id="settings-title">设置</h1>
+        <span class="drawer__sub" id="settings-sub">仅存本地 · 实时生效</span>
+      </div>
+    </div>
+    <a class="btn btn--outline btn--sm" id="options-back" href="./index.html">返回 MyTabs</a>
+    <p class="status" id="settings-status" data-status role="status"></p>
+  </header>
+  <div class="drawer__body">
+    <nav class="rail" id="rail" aria-label="设置分组"></nav>
+    <main class="pane" id="pane" tabindex="-1"></main>
+  </div>
+</div>
+
+<!-- 编辑器与确认框（复用于搜索引擎编辑、完整配置恢复、重置确认） -->
+<dialog id="editor" class="dialog modal" closedby="closerequest" aria-labelledby="editor-title">
+  <form id="editor-form" class="dialog__form" novalidate>
+    <h1 class="dialog__title" id="editor-title">编辑</h1>
+    <div id="editor-body" class="form"></div>
+    <p class="status" id="editor-error" role="alert" data-kind="error" data-status></p>
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--danger" id="editor-delete" hidden>删除</button>
+      <span class="edge__spacer"></span>
+      <button type="button" class="btn" id="editor-cancel">取消</button>
+      <button type="submit" class="btn btn--primary" id="editor-save">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" class="dialog dialog--sm modal" closedby="any" aria-labelledby="confirm-title">
+  <form method="dialog" class="dialog__form">
+    <h1 class="dialog__title" id="confirm-title"></h1>
+    <p class="dialog__text" id="confirm-text"></p>
+    <div class="dialog__actions" id="confirm-actions"></div>
+  </form>
+</dialog>
+
+<!-- 使用教程弹窗 -->
+<dialog id="help-dialog" class="dialog modal help-dialog" closedby="any" aria-labelledby="help-title">
+  <div class="help-dialog__wrap">
+    <header class="help-dialog__head">
+      <div class="help-dialog__heading">
+        <span class="help-dialog__badge" aria-hidden="true">?</span>
+        <h1 class="dialog__title" id="help-title">使用指南</h1>
+      </div>
+      <button type="button" class="icon-btn" id="help-close" aria-label="关闭"></button>
+    </header>
+    <div class="help-dialog__body" id="help-body"></div>
+    <footer class="help-dialog__foot" id="help-foot"></footer>
+  </div>
+</dialog>
+
+<div id="toasts" role="region" aria-label="通知"></div>
+<p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+
+<script defer src="./js/utils.js"></script>
+<script defer src="./js/locales.js"></script>
+<script defer src="./js/constants.js"></script>
+<script defer src="./js/pure-core.js"></script>
+<script defer src="./js/platform.js"></script>
+<script defer src="./js/core-registry.js"></script>
+<script defer src="./js/store-media.js"></script>
+<script defer src="./js/menus-dialogs.js"></script>
+<script defer src="./js/settings-controls.js"></script>
+<script defer src="./js/settings-sections.js"></script>
+<script defer src="./js/app.js"></script>
+</body>
+</html>

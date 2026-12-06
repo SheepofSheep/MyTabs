@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "type": "shortcuts",
+  "items": [
+    { "type": "shortcut", "title": "GitHub", "url": "https://github.com/" },
+    {
+      "type": "folder",
+      "title": "AI 工具",
+      "items": [
+        { "type": "shortcut", "title": "ChatGPT", "url": "https://chatgpt.com/" },
+        { "type": "shortcut", "title": "DeepSeek", "url": "https://chat.deepseek.com/" }
+      ]
+    },
+    { "type": "shortcut", "url": "https://www.bilibili.com/" }
+  ]
+}
