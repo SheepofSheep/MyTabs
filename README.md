@@ -97,8 +97,7 @@ MyTabs 不内置 AI 模型运行时或远程插件市场，通过 `StartpageCore
 
 - `countdown-widget.js`：默认关闭的组件扩展示例
 - `github-api-search.js`：带超时与取消机制的外部 API 搜索扩展示例
-
-详细需求与架构约定见 [message/PRD.md](message/PRD.md) 与 [message/DEVELOPMENT.md](message/DEVELOPMENT.md)。
+- `shortcuts.schema.json` / `shortcuts.example.json`：快捷方式 `shortcuts v1` 公开校验规范与导入示例
 
 ## 目录结构
 
@@ -118,7 +117,5 @@ MyTabs/
 │  ├─ tests/           # 单元测试、安全测试与 CDP 端到端测试
 │  └─ package.json
 ├─ logo/               # MyTabs SVG 源文件与 16/32/48/128 PNG 图标
-├─ log/                # 开发日志
-├─ message/            # PRD、架构指南、shortcuts v1 Schema 与协作规范
 └─ README.md
 ```

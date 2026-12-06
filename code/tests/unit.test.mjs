@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const require = createRequire(import.meta.url);
 const core = require('../frontend/js/pure-core.js');
 const registrySource = await readFile(new URL('../frontend/js/core-registry.js', import.meta.url), 'utf8');
-const example = await readFile(new URL('../../message/shortcuts.example.json', import.meta.url), 'utf8');
+const example = await readFile(new URL('../frontend/examples/shortcuts.example.json', import.meta.url), 'utf8');
 const doc = items => JSON.stringify({ schemaVersion: 1, type: 'shortcuts', items });
 const shortcut = (url = 'https://example.com/', title = 'Example') => ({ type: 'shortcut', title, url });
 const folder = (title, items = []) => ({ type: 'folder', title, items });

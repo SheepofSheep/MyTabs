@@ -11,8 +11,12 @@ coverage/
 *.tsbuildinfo
 *.zip
 
-# Local AI/skill scratch
+# Local AI/skill scratch & internal dev docs
 .taste-skill/
+log/
+message/
+agents.md
+AGENTS.md
 
 # Environment and secrets
 .env
