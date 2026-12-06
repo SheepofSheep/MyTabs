@@ -213,6 +213,90 @@ try {
     await click('#clear-btn');
   });
 
+  await group('subdomain brand icon renders synchronously and can be disabled', async () => {
+    const before = await cdp.evaluate('structuredClone(cfg().shortcuts)'), requestStart = requests.length;
+    await cdp.evaluate(`commit(c => { c.shortcuts.items = []; c.shortcuts.iconSource = 'auto'; c.shortcuts.brandIcons = true; c.shortcuts.fallbackStyle = 'emblem'; }); openBoard();`);
+    await click('#board-add');
+    await fill('#editor-body input[type="text"]', 'DeepSeek Platform');
+    await fill('#editor-body input[placeholder="https://example.com"]', 'https://platform.deepseek.com/');
+    // Read in the save handler's turn: no timeout, animation frame or network wait can hide a delayed brand render.
+    const immediate = await cdp.evaluate(`(() => {
+      const start = performance.now(); document.querySelector('#editor-save').click();
+      const item = cfg().shortcuts.items.find(s => s.url === 'https://platform.deepseek.com/');
+      const avatar = document.querySelector('#board-grid .avatar[data-shortcut-id="' + item.id + '"]');
+      return { brand: !!avatar.querySelector('.avatar__fallback--brand .avatar__brand-svg svg'),
+        image: !!avatar.querySelector('img'), state: avatar.dataset.iconState, elapsedMs: performance.now() - start };
+    })()`);
+    check(immediate.brand, true, 'subdomain brand SVG exists at 0 ms wait immediately after adding');
+    check(immediate.image, false, 'offline brand creates no external image element');
+    check(immediate.state, 'fallback', 'built-in brand needs no asynchronous image load');
+    await cdp.wait('!document.querySelector("#editor").open');
+    await cdp.evaluate('document.querySelector("#board").close()');
+    await click('#search-settings-btn'); await click('#rail [data-sec="shortcuts"]');
+    await click('[data-bind="shortcuts.brandIcons"]');
+    await cdp.evaluate('document.querySelector("#settings").close(); openBoard()');
+    check(await cdp.evaluate(`(() => { const a = document.querySelector('#board-grid .avatar'); return {
+      enabled: cfg().shortcuts.brandIcons, brand: !!a.querySelector('.avatar__fallback--brand'),
+      emblem: !!a.querySelector('.avatar__motif svg') && !!a.querySelector('.avatar__mark svg')
+    }; })()`), { enabled: false, brand: false, emblem: true }, 'disabling brands restores the regular geometric emblem');
+    const external = requests.slice(requestStart).filter(request => !request.url.startsWith(origin + '/') && !/^(data|blob):/.test(request.url));
+    check(external, [], 'adding a subdomain brand and disabling it makes zero external requests');
+    console.log(`Brand first render: 0 ms wait, synchronous save/render ${immediate.elapsedMs.toFixed(2)} ms; external requests ${external.length}`);
+    await cdp.evaluate(`document.querySelector('#board').close(); commit(c => { c.shortcuts = ${JSON.stringify(before)}; });`);
+  });
+
+  await group('icon settings gate origin fetching, validate templates and reset failed cache', async () => {
+    const before = await cdp.evaluate('structuredClone(cfg().shortcuts)'), consoles = consoleErrors.length, exceptions = pageErrors.length;
+    await cdp.evaluate('commit(c => { c.shortcuts.items = []; })');
+    await click('#search-settings-btn'); await click('#rail [data-sec="shortcuts"]');
+    check(await cdp.evaluate('({ extension: Platform.isExtension, disabled: document.querySelector(\'[data-bind="shortcuts.originFetch"]\').disabled, enabled: cfg().shortcuts.originFetch })'), { extension: false, disabled: true, enabled: false }, 'origin fetching is disabled in Web preview');
+    check(await cdp.evaluate('({ disabled: document.querySelector(\'select[data-bind="shortcuts.thirdPartyFavicon"]\').disabled, value: document.querySelector(\'select[data-bind="shortcuts.thirdPartyFavicon"]\').value })'), { disabled: true, value: 'faviconim' }, 'default third-party provider is faviconim and locked in auto mode');
+    await click('[data-bind="shortcuts.iconSource"] [data-value="thirdparty"]');
+    check(await cdp.evaluate('document.querySelector(\'select[data-bind="shortcuts.thirdPartyFavicon"]\').disabled'), false, 'thirdparty source unlocks provider select');
+    const input = '[data-bind="shortcuts.customFaviconTemplate"]', template = `${origin}/favicon?host={host}&url={url}`;
+    check(await cdp.evaluate(`document.querySelector(${JSON.stringify(input)}).disabled`), true, 'custom template is locked for a built-in provider');
+    await cdp.evaluate(`(() => { const el = document.querySelector('select[data-bind="shortcuts.thirdPartyFavicon"]'); el.value = 'custom'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    check(await cdp.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(input)}); return !el.disabled && el.getClientRects().length > 0 && !el.closest('.row').classList.contains('is-off'); })()`), true, 'custom provider reveals an enabled template input');
+    await fill(input, template);
+    await cdp.evaluate(`document.querySelector(${JSON.stringify(input)}).dispatchEvent(new Event('change', { bubbles: true }))`);
+    check(await cdp.evaluate(`({ template: cfg().shortcuts.customFaviconTemplate, invalid: document.querySelector(${JSON.stringify(input)}).getAttribute('aria-invalid'), status: document.querySelector('#settings-status').textContent })`), { template, invalid: 'false', status: '' }, 'valid template saves without an error');
+    await cdp.wait('Platform.storage.readSync().revision === state.revision');
+    await navigate(home); await click('#search-settings-btn'); await click('#rail [data-sec="shortcuts"]');
+    check(await cdp.evaluate(`({ source: cfg().shortcuts.iconSource, provider: cfg().shortcuts.thirdPartyFavicon, value: document.querySelector(${JSON.stringify(input)}).value })`), { source: 'thirdparty', provider: 'custom', value: template }, 'custom provider and template persist after reload');
+    await fill(input, 'javascript:{host}');
+    await cdp.evaluate(`document.querySelector(${JSON.stringify(input)}).dispatchEvent(new Event('change', { bubbles: true }))`);
+    check(await cdp.evaluate(`({ invalid: document.querySelector(${JSON.stringify(input)}).getAttribute('aria-invalid'), template: cfg().shortcuts.customFaviconTemplate, error: document.querySelector('#settings-status').dataset.kind })`), { invalid: 'true', template, error: 'error' }, 'invalid template is marked and preserves the saved valid template');
+    await textButton('settings.clearFailCache');
+    await cdp.wait('document.querySelector("#settings-status").textContent === t("settings.clearFailCacheDone")', 'failed cache reset completes');
+    check(consoleErrors.length, consoles, 'failed cache reset has zero console errors');
+    check(pageErrors.length, exceptions, 'failed cache reset has zero uncaught exceptions');
+    await cdp.evaluate(`document.querySelector('#settings').close(); commit(c => { c.shortcuts = ${JSON.stringify(before)}; });`);
+  });
+
+  await group('clipboard PNG paste selects asset mode and decodes a local blob preview', async () => {
+    await cdp.evaluate('openBoard()'); await click('#board-add');
+    check(await cdp.evaluate('document.querySelector(\'#editor-body [data-value="auto"]\').getAttribute("aria-checked")'), 'true', 'new shortcut starts in automatic icon mode');
+    const pasted = await cdp.evaluate(`(async () => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+      canvas.getContext('2d').fillRect(0, 0, 1, 1);
+      const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const clipboardData = new DataTransfer(); clipboardData.items.add(new File([png], 'clipboard.png', { type: 'image/png' }));
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData });
+      document.querySelector('#editor-body input[type="text"]').dispatchEvent(event);
+      return { prevented: event.defaultPrevented, kind: event.clipboardData.items[0].kind, type: event.clipboardData.items[0].type };
+    })()`);
+    check(pasted, { prevented: true, kind: 'file', type: 'image/png' }, 'Ctrl+V image paste is consumed from real clipboardData items');
+    await cdp.wait(`(() => { const img = document.querySelector('#editor .icon-preview img'); return img?.complete && img.naturalWidth > 0; })()`, 'pasted icon preview decodes');
+    check(await cdp.evaluate(`(() => { const img = document.querySelector('#editor .icon-preview img'); return {
+      mode: document.querySelector('#editor-body [data-value="asset"]').getAttribute('aria-checked'),
+      auto: document.querySelector('#editor-body [data-value="auto"]').getAttribute('aria-checked'),
+      blob: img.src.startsWith('blob:'), width: img.naturalWidth, height: img.naturalHeight,
+      visible: img.getClientRects().length > 0, error: document.querySelector('#editor-error').textContent
+    }; })()`), { mode: 'true', auto: 'false', blob: true, width: 1, height: 1, visible: true, error: '' }, 'paste selects asset mode and renders a valid visible 1x1 blob image');
+    await click('#editor-cancel'); await cdp.wait('!document.querySelector("#editor").open');
+    await cdp.evaluate('document.querySelector("#board").close()');
+  });
+
   await group('shortcuts, folders, icon fallback, deletion and undo', async () => {
     await cdp.evaluate('commit(c => { c.shortcuts.items = []; });');
     await cdp.evaluate('openBoard()'); await click('#board-add');

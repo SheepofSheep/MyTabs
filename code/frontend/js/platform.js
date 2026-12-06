@@ -82,6 +82,25 @@ const Platform = (() => {
   return Object.freeze({
     STORAGE_PRIMARY_KEY, STORAGE_LEGACY_KEY, isExtension, openUrl,
     nativeFaviconUrl: (url, size = 64) => isExtension && !validateUrl(url) ? chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=' + size) : null,
+    async hasOriginFetchPermission() {
+      if (!isExtension) return false;
+      try { return await chrome.permissions.contains({ origins: ['https://*/*', 'http://*/*'] }); } catch { return false; }
+    },
+    async requestOriginFetchPermission() {
+      if (!isExtension) return false;
+      try { return await chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] }); } catch { return false; }
+    },
+    async revokeOriginFetchPermission() {
+      if (!isExtension) return true;
+      try { return await chrome.permissions.remove({ origins: ['https://*/*', 'http://*/*'] }); } catch { return false; }
+    },
+    async fetchOriginFavicon(url) {
+      if (!isExtension) return { ok: false, error: '仅浏览器扩展支持原站图标抓取' };
+      const error = validateUrl(url);
+      if (error) return { ok: false, error };
+      try { return await chrome.runtime.sendMessage({ type: 'mytabs.fetchOriginFavicon', url }); }
+      catch (err) { return { ok: false, error: err.message }; }
+    },
     openOptions: () => { if (!isExtension) return false; chrome.runtime.openOptionsPage(); return true; },
     storage: Object.freeze({ readSync, readAsync, writeSerialized, onExternalChange }),
   });

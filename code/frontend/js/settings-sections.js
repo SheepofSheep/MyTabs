@@ -199,18 +199,72 @@ function buildShortcuts() {
       row(t('settings.gap'), slider('shortcuts.gap', { min: 8, max: 32, step: 4, unit: 'px' })),
       row(t('settings.cols'), slider('shortcuts.cols', { min: 3, max: 10, step: 1, unit: t('settings.colsUnit') }))),
     group(t('settings.groupScIcon'),
+      row(t('settings.brandIcons'), toggle('shortcuts.brandIcons'), { hint: t('settings.brandIconsHint') }),
+      row(t('settings.originFetch'), (() => {
+        const b = h('button', {
+          type: 'button',
+          class: 'switch',
+          role: 'switch',
+          'aria-checked': String(!!cfg().shortcuts.originFetch),
+          'data-bind': 'shortcuts.originFetch',
+          disabled: !Platform.isExtension,
+          onclick: async () => {
+            if (!Platform.isExtension) return;
+            const next = !cfg().shortcuts.originFetch;
+            if (next) {
+              const granted = await Platform.requestOriginFetchPermission();
+              if (!granted) {
+                setStatus($('#settings-status'), t('settings.originFetchDenied'), 'error');
+                return;
+              }
+              commit(c => { c.shortcuts.originFetch = true; });
+              if (typeof FaviconQueue !== 'undefined' && FaviconQueue.clearNegativeCache) await FaviconQueue.clearNegativeCache();
+              setStatus($('#settings-status'), t('settings.originFetchEnabled'), 'ok');
+            } else {
+              commit(c => { c.shortcuts.originFetch = false; });
+              await Platform.revokeOriginFetchPermission();
+            }
+          },
+        });
+        return b;
+      })(), { hint: Platform.isExtension ? t('settings.originFetchHint') : t('settings.originFetchWebOnly') }),
       row(t('settings.iconSource'), segmented('shortcuts.iconSource', [
         { value: 'auto', label: t('settings.iconSourceAuto') },
         { value: 'letter', label: t('settings.iconSourceLetter') },
         { value: 'site', label: t('settings.iconSourceSite') },
         { value: 'thirdparty', label: t('settings.iconSourceThird') },
       ]), { hint: t('settings.iconSourceHint') }),
-      row(t('settings.thirdParty'), segmented('shortcuts.thirdPartyFavicon', THIRD_PARTY_FAVICONS), { when: 'shortcuts.iconSource', eq: 'thirdparty', hint: t('settings.thirdPartyHint') }),
+      row(t('settings.thirdParty'), select('shortcuts.thirdPartyFavicon', THIRD_PARTY_FAVICONS), { when: 'shortcuts.iconSource', eq: 'thirdparty', hint: t('settings.thirdPartyHint') }),
+      row(t('settings.customFaviconTpl'), (() => {
+        const inp = h('input', {
+          class: 'input',
+          type: 'text',
+          inputmode: 'url',
+          placeholder: 'https://favicon.im/{host}?larger=true',
+          value: cfg().shortcuts.customFaviconTemplate || '',
+          'data-bind': 'shortcuts.customFaviconTemplate',
+        });
+        inp.addEventListener('change', () => {
+          const val = inp.value.trim();
+          const err = typeof validateFaviconTemplate === 'function' ? validateFaviconTemplate(val) : null;
+          inp.setAttribute('aria-invalid', err ? 'true' : 'false');
+          if (err) { setStatus($('#settings-status'), err, 'error'); return; }
+          setStatus($('#settings-status'), '', '');
+          commit(c => { c.shortcuts.customFaviconTemplate = val; });
+        });
+        return inp;
+      })(), { when: 'shortcuts.thirdPartyFavicon', eq: 'custom', hint: t('settings.customFaviconHint') }),
       row(t('settings.fallbackStyle'), segmented('shortcuts.fallbackStyle', [
         { value: 'emblem', label: t('settings.fallbackEmblem') },
         { value: 'monogram', label: t('settings.fallbackMonogram') },
         { value: 'glyph', label: t('settings.fallbackGlyph') },
-      ]))),
+      ])),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn btn--outline btn--sm', onclick: async () => {
+          if (typeof FaviconQueue !== 'undefined' && FaviconQueue.clearNegativeCache) await FaviconQueue.clearNegativeCache();
+          renderShortcuts();
+          notify(t('settings.clearFailCacheDone'));
+        } }, icon('refresh', 14), t('settings.clearFailCache')))),
     group(t('settings.groupOrganize'),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', onclick: () => { if (isOptionsPage()) location.assign('./index.html#shortcuts'); else { $('#settings').close(); openBoard(); } } }, icon('grid', 16), t('settings.openBoard')),

@@ -15,7 +15,8 @@ function shouldLoadIcon(s) {
   if (ic.kind === 'asset' && ic.ref) return true;
   if (ic.kind === 'remote' && ic.ref) return true;
   if (ic.kind === 'letter') return false;
-  const source = cfg().shortcuts.iconSource || 'auto';
+  const sc = cfg().shortcuts;
+  const source = sc.iconSource || 'auto';
   if (source === 'letter') return false;
   if (source === 'auto') return Platform.isExtension;
   return source === 'site' || source === 'thirdparty';
@@ -46,6 +47,18 @@ function applyShortcutTypography(targetEl) {
 }
 function buildFallbackArt(s, host, style) {
   const wrap = h('span', { class: 'avatar__fallback' });
+  const allowBrand = cfg().shortcuts.brandIcons !== false && (!s.icon || s.icon.kind === 'auto');
+  const brand = allowBrand && typeof siteBrandSpec === 'function' ? siteBrandSpec(host) : null;
+  if (brand) {
+    wrap.classList.add('avatar__fallback--brand');
+    wrap.style.setProperty('--brand-bg', brand.bg);
+    wrap.style.setProperty('--brand-fg', brand.fg);
+    const mark = document.createElement('span');
+    mark.className = 'avatar__brand-svg';
+    mark.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" focusable="false">' + brand.svg + '</svg>';
+    wrap.append(mark);
+    return wrap;
+  }
   if (style === 'monogram') {
     wrap.append(
       h('span', { class: 'avatar__bar' }),
@@ -94,7 +107,8 @@ function avatar(s, cls) {
 }
 function refreshShortcutIconUI(s) {
   if (!s || s.type !== 'shortcut') return;
-  const source = cfg().shortcuts.iconSource || 'auto';
+  const sc = cfg().shortcuts;
+  const source = sc.iconSource || 'auto';
   const overrideSource = (!Platform.isExtension && (source === 'auto' || source === 'letter') && (!s.icon || s.icon.kind === 'auto')) ? 'site' : undefined;
   const avatars = $$('.avatar[data-shortcut-id="' + CSS.escape(s.id) + '"]');
   if (avatars.length) {
@@ -104,7 +118,7 @@ function refreshShortcutIconUI(s) {
         img = h('img', { class: 'avatar__img', alt: '', draggable: 'false', decoding: 'async', hidden: true });
         a.append(img);
       }
-      FaviconQueue.enqueue(s, img, a, { force: true, iconSource: overrideSource });
+      FaviconQueue.enqueue(s, img, a, { force: true, iconSource: overrideSource, fetchOrigin: Platform.isExtension && !!sc.originFetch });
     }
   } else {
     FaviconQueue.refresh(s);

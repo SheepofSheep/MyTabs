@@ -169,6 +169,16 @@
 .avatar[data-icon-state="loaded"] .avatar__fallback{display:none}
 .avatar[data-icon-state="loaded"] .avatar__img{opacity:1}
 
+/* 内置高频网站高清矢量品牌徽标（按主域 0ms 匹配） */
+.avatar__fallback--brand{
+  background:var(--brand-bg,var(--surface));
+  color:var(--brand-fg,#ffffff);
+}
+.avatar__brand-svg{display:grid;place-items:center;line-height:0}
+.avatar__brand-svg svg{width:calc(var(--icon-size) * .56);height:calc(var(--icon-size) * .56)}
+.avatar.avatar--sm .avatar__brand-svg svg{width:15px;height:15px}
+.avatar.avatar--mini .avatar__brand-svg svg{width:calc(var(--icon-size) * .26);height:calc(var(--icon-size) * .26)}
+
 /* 样式 A：几何徽章（默认）—— 谐调双色底板 + 几何暗纹 + 语义/建筑微标 */
 .avatar[data-fallback="emblem"]:not([data-icon-state="loaded"]){
   background:linear-gradient(145deg,oklch(94% .048 var(--h)) 0%,oklch(87% .072 var(--h2)) 100%);

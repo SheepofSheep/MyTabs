@@ -156,15 +156,23 @@ function openShortcutEditor(item, scopeId) {
       if (src) assetPreview.replaceChildren(h('img', { src, alt: '' }));
     });
   }
-  assetFile.addEventListener('change', async () => {
-    const f = assetFile.files[0]; assetFile.value = ''; if (!f) return;
+  const applyIconFile = async (f, fromPaste) => {
     const saved = await saveShortcutIconAsset(f);
     if (!saved.ok) { setStatus($('#editor-error'), saved.error || '无法保存本地图标', 'error'); return; }
     uploadedAssetId = saved.assetId;
     const src = await resolveAssetUrl(uploadedAssetId);
     if (src) assetPreview.replaceChildren(h('img', { src, alt: '' }));
-    assetStatus.textContent = t('editor.iconUploaded');
+    assetStatus.textContent = fromPaste ? t('editor.iconPasted') : t('editor.iconUploaded');
+    if (kind.value() !== 'asset') {
+      kind.set('asset');
+      iconUrlField.hidden = true;
+      assetField.hidden = false;
+    }
     setStatus($('#editor-error'), '', '');
+  };
+  assetFile.addEventListener('change', async () => {
+    const f = assetFile.files[0]; assetFile.value = ''; if (!f) return;
+    await applyIconFile(f, false);
   });
   const assetRow = h('div', { class: 'icon-preview-row' }, assetPreview, h('div', { style: { display: 'grid', gap: '4px', minWidth: '0', flex: '1' } }, assetFile, assetStatus));
   const assetField = field(t('editor.iconFile'), assetRow, t('editor.iconFileHint'));
@@ -179,6 +187,22 @@ function openShortcutEditor(item, scopeId) {
     iconUrlField.hidden = v !== 'remote';
     assetField.hidden = v !== 'asset';
   });
+
+  /* 支持在编辑器中直接 Ctrl+V 粘贴剪贴板图片设为本地图标 */
+  const editorDialog = $('#editor');
+  const onPasteImage = async e => {
+    if (!editorDialog || !editorDialog.open) return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const it of items) {
+      if (it.kind === 'file' && /^image\//i.test(it.type)) {
+        const f = it.getAsFile();
+        if (f) { e.preventDefault(); await applyIconFile(f, true); return; }
+      }
+    }
+  };
+  editorDialog.addEventListener('paste', onPasteImage);
+  editorDialog.addEventListener('close', () => editorDialog.removeEventListener('paste', onPasteImage), { once: true });
   const iconCtlWrap = h('div', { class: 'actions', style: { alignItems: 'center' } },
     kind.el,
     !isNew && h('button', { type: 'button', class: 'btn btn--outline btn--sm', onclick: () => { if (typeof refreshShortcutIconUI === 'function') refreshShortcutIconUI(item); } }, icon('refresh', 14), t('editor.iconRefresh')));

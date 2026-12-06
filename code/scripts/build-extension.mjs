@@ -62,6 +62,7 @@ async function checkSource() {
   const manifest = JSON.parse(await readFile(path.join(frontend, 'manifest.json'), 'utf8'));
   if (manifest.manifest_version !== 3 || manifest.chrome_url_overrides?.newtab !== 'index.html' || manifest.options_page !== 'options.html' || manifest.background?.service_worker !== 'background.js' ||
       JSON.stringify(manifest.permissions) !== JSON.stringify(['storage', 'favicon']) || manifest.host_permissions?.length ||
+      JSON.stringify(manifest.optional_host_permissions) !== JSON.stringify(['https://*/*', 'http://*/*']) ||
       manifest.content_security_policy?.extension_pages !== "script-src 'self'; object-src 'self'") throw new Error('MV3 manifest 校验失败');
   const scripts = (await walk(path.join(frontend, 'js'))).filter(filename => filename.endsWith('.js'));
   scripts.push(path.join(frontend, 'background.js'));

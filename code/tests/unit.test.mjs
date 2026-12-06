@@ -25,6 +25,67 @@ test('sanitizeConfig normalizes welcomeDismissed to a boolean', () => {
   }
 });
 
+for (const [input, expected] of [
+  ['https://platform.deepseek.com/usage', 'deepseek.com'],
+  ['console.cloud.tencent.com', 'tencent.com'], ['news.sina.com.cn', 'sina.com.cn'],
+  ['developer.mozilla.org', 'mozilla.org'], ['localhost', 'localhost'],
+  ['127.0.0.1', '127.0.0.1'], ['[::1]', '[::1]'],
+]) {
+  test(`rootDomainOf resolves ${input}`, () => assert.equal(core.rootDomainOf(input), expected));
+}
+
+test('empty favicon template is valid and produces no request URL', () => {
+  assert.equal(core.validateFaviconTemplate(''), null);
+  assert.equal(core.buildFaviconTemplateUrl('', 'https://example.com/'), null);
+});
+test('favicon templates encode host and full URL placeholders over HTTP(S)', () => {
+  const pageUrl = 'https://[2606:4700:4700::1111]:8443/你好?q=a&next=b#片段';
+  for (const template of ['https://icons.example/{host}?size=64', 'http://icons.example/?url={url}', 'https://icons.example/?host={host}&url={url}&again={host}']) {
+    assert.equal(core.validateFaviconTemplate(template), null);
+    const built = core.buildFaviconTemplateUrl(template, pageUrl);
+    assert.equal(built, template.replaceAll('{host}', encodeURIComponent('[2606:4700:4700::1111]')).replaceAll('{url}', encodeURIComponent(pageUrl)));
+    assert.equal(core.validateUrl(built), null);
+    const parsed = new URL(built);
+    if (template.includes('{url}')) assert.equal(parsed.searchParams.get('url'), pageUrl);
+    assert.equal(parsed.hash, '');
+  }
+});
+for (const template of [
+  'https://icons.example/favicon.png', 'javascript:alert("{host}")', 'data:image/png,{url}',
+  'https://user:password@icons.example/{host}', 'https://icons.example/{host}\n',
+  'https://icons.example/{url}\u0000', 'https://icons.example/{host}\u007f',
+  'https://icons.example/{host}?padding=' + 'x'.repeat(512),
+]) {
+  test(`favicon template rejects ${JSON.stringify(template.slice(0, 85))}`, () => {
+    assert.ok(core.validateFaviconTemplate(template));
+    assert.equal(core.buildFaviconTemplateUrl(template, 'https://example.com/'), null);
+  });
+}
+test('sanitizeConfig supplies favicon defaults for older and invalid configurations', () => {
+  for (const values of [{}, { thirdPartyFavicon: 'invalid', customFaviconTemplate: 'javascript:{host}', originFetch: 'true', brandIcons: null }]) {
+    const c = core.defaultConfig();
+    for (const key of ['thirdPartyFavicon', 'customFaviconTemplate', 'originFetch', 'brandIcons']) delete c.shortcuts[key];
+    Object.assign(c.shortcuts, values);
+    const out = core.sanitizeConfig(c).shortcuts;
+    assert.equal(out.thirdPartyFavicon, 'faviconim');
+    assert.equal(out.customFaviconTemplate, '');
+    assert.equal(out.originFetch, false);
+    assert.equal(out.brandIcons, true);
+  }
+});
+test('sanitizeConfig preserves supported favicon choices and explicit feature switches', () => {
+  for (const thirdPartyFavicon of ['iowen', 'custom']) {
+    const c = core.defaultConfig(), template = 'https://icons.example/?host={host}&url={url}';
+    Object.assign(c.shortcuts, { thirdPartyFavicon, customFaviconTemplate: template, originFetch: true, brandIcons: false });
+    const before = structuredClone(c), out = core.sanitizeConfig(c).shortcuts;
+    assert.equal(out.thirdPartyFavicon, thirdPartyFavicon);
+    assert.equal(out.customFaviconTemplate, template);
+    assert.equal(out.originFetch, true);
+    assert.equal(out.brandIcons, false);
+    assert.deepEqual(c, before);
+  }
+});
+
 for (const url of ['http://example.com/', 'https://example.com/你好?q=a%26b#片段', 'https://[::1]:8443/']) {
   test(`validateUrl accepts ${url}`, () => assert.equal(core.validateUrl(url), null));
 }

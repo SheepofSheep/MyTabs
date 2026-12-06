@@ -279,6 +279,7 @@ const probeImage = url => new Promise(res => { const i = new Image(); i.onload =
 
 /* 用户资源与可丢弃网络缓存分离；默认入口不会启动网络任务。 */
 const RASTER_MIME = /^image\/(?:png|jpeg|webp|gif|avif|bmp|x-icon|vnd\.microsoft\.icon)$/;
+const FAVICON_MIME = /^image\/(?:png|jpeg|webp|gif|avif|bmp|x-icon|vnd\.microsoft\.icon|svg\+xml)$/;
 const assetUrlCache = new Map(), orphanAssets = new Map();
 async function saveShortcutIconAsset(file) {
   if (!(file instanceof Blob) || file.size > 2 * 1024 * 1024 || !RASTER_MIME.test(file.type)) return { ok: false, error: '请选择 2 MiB 以内的常见栅格图片' };
@@ -318,11 +319,12 @@ async function pruneUnusedAssets(config) {
 }
 async function cacheRemoteImage(key, url, maxBytes, signal) {
   try {
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000) });
+    const timeout = AbortSignal.timeout(key.startsWith('fav:') ? 2500 : 8000);
+    const response = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     if (!response.ok || Number(response.headers.get('content-length')) > maxBytes) return false;
     const blob = await response.blob();
-    if (!RASTER_MIME.test(blob.type) || blob.size > maxBytes) return false;
-    const bitmap = await createImageBitmap(blob); bitmap.close();
+    if (!(key.startsWith('fav:') ? FAVICON_MIME : RASTER_MIME).test(blob.type) || blob.size > maxBytes) return false;
+    if (blob.type !== 'image/svg+xml') { const bitmap = await createImageBitmap(blob); bitmap.close(); }
     await idbRun('readwrite', store => store.put({ blob, updatedAt: Date.now() }, key), 'cache');
     await pruneFaviconCache(); return true;
   } catch { return false; /* 跨域缓存失败不影响已经显示的图片。 */ }
@@ -336,7 +338,7 @@ async function pruneFaviconCache() {
       request.onsuccess = () => {
         const cursor = request.result;
         if (cursor) {
-          if (!cursor.value.updatedAt || now - cursor.value.updatedAt > 30 * 86400000) cursor.delete();
+          if (!cursor.value.updatedAt || now - cursor.value.updatedAt > (String(cursor.key).startsWith('fail:') ? 24 * 3600 * 1000 : 30 * 86400000)) cursor.delete();
           else records.push({ key: cursor.key, updatedAt: cursor.value.updatedAt });
           cursor.continue();
         } else {
@@ -349,49 +351,125 @@ async function pruneFaviconCache() {
   } catch { /* 缓存不可用时继续使用徽章。 */ }
 }
 const FaviconQueue = (() => {
-  const pending = [], running = new Set(), listeners = new Set(), displayed = new Map(), objectUrls = new Set();
+  const pending = [], running = new Set(), listeners = new Set(), displayed = new Map(), objectUrls = new Set(), negativeCache = new Map();
+  const NEGATIVE_TTL = 24 * 3600 * 1000;
   let generation = 0;
   const emit = () => { for (const listener of listeners) listener({ active: running.size, pending: pending.length }); };
   const fallback = job => { job.avatar.dataset.iconState = 'fallback'; job.img.hidden = true; job.img.removeAttribute('src'); };
-  async function execute(job) {
-    const { shortcut, img, avatar, opts } = job;
-    let src = null, cacheKey = null, networkUrl = null;
-    const icon = shortcut.icon || { kind: 'auto' }, source = opts.iconSource || cfg().shortcuts.iconSource;
-    if (icon.kind === 'asset') src = await resolveAssetUrl(icon.ref);
-    else if (icon.kind === 'remote') src = validateUrl(icon.ref) ? null : icon.ref;
-    else if (icon.kind !== 'letter') {
-      if (source === 'auto') src = Platform.nativeFaviconUrl(shortcut.url, 64);
-      else if (source === 'site' && !isPrivateHost(shortcut.url) && !validateUrl(shortcut.url)) {
-        const origin = new URL(shortcut.url).origin; cacheKey = 'fav:' + origin;
-        const cached = opts.force ? null : await idbRun('readonly', store => store.get(cacheKey), 'cache');
-        if (cached && cached.ok && cached.value && cached.value.blob instanceof Blob && Date.now() - cached.value.updatedAt < 30 * 86400000) {
-          src = URL.createObjectURL(cached.value.blob); objectUrls.add(src);
-        } else { src = origin + '/favicon.ico' + (opts.force ? '?v=' + Date.now() : ''); networkUrl = src; }
-      } else if (source === 'thirdparty' && !isPrivateHost(shortcut.url) && !validateUrl(shortcut.url)) {
-        const host = new URL(shortcut.url).hostname;
-        src = cfg().shortcuts.thirdPartyFavicon === 'duckduckgo' ? 'https://icons.duckduckgo.com/ip3/' + encodeURIComponent(host) + '.ico' : 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64';
-      }
-    }
-    if (job.generation !== generation || job.cancelled) return;
-    if (!src) { fallback(job); return; }
+  const active = job => job.generation === generation && !job.cancelled;
+  async function display(job, src) {
+    if (!src || !active(job)) return false;
+    const { img, avatar } = job;
     avatar.dataset.iconState = 'loading'; img.hidden = false; img.loading = 'eager'; img.referrerPolicy = 'no-referrer';
-    await new Promise(resolve => {
+    return new Promise(resolve => {
       let done = false;
       const finish = success => {
         if (done) return; done = true; clearTimeout(timer); img.onload = img.onerror = null; job.cancel = null;
-        if (job.generation === generation && !job.cancelled) {
-          if (success) avatar.dataset.iconState = 'loaded'; else fallback(job);
+        if (active(job)) {
+          if (success) avatar.dataset.iconState = 'loaded';
+          else { img.hidden = true; img.removeAttribute('src'); }
         }
-        resolve();
+        resolve(success);
       };
-      const timer = setTimeout(() => finish(false), 8000);
+      const timer = setTimeout(() => finish(false), 2500);
       job.cancel = () => finish(false);
       img.onload = () => finish(img.naturalWidth > 1 && img.naturalHeight > 1);
       img.onerror = () => finish(false);
       img.src = src;
       if (img.complete && img.naturalWidth) finish(img.naturalWidth > 1 && img.naturalHeight > 1);
     });
-    if (job.generation === generation && !job.cancelled && avatar.dataset.iconState === 'loaded' && networkUrl) await cacheRemoteImage(cacheKey, networkUrl, 2 * 1024 * 1024, job.controller.signal);
+  }
+  async function displayBlob(job, blob) {
+    const src = URL.createObjectURL(blob); objectUrls.add(src);
+    return display(job, src);
+  }
+  async function execute(job) {
+    const { shortcut, opts } = job;
+    const icon = shortcut.icon || { kind: 'auto' }, source = opts.iconSource || cfg().shortcuts.iconSource;
+    if (opts.force === true && !validateUrl(shortcut.url)) {
+      const host = new URL(shortcut.url).hostname;
+      negativeCache.delete(host);
+      await idbRun('readwrite', store => store.delete('fail:' + host), 'cache');
+      if (!active(job)) return;
+    }
+    if (icon.kind === 'asset' || icon.kind === 'remote') {
+      const src = icon.kind === 'asset' ? await resolveAssetUrl(icon.ref) : (validateUrl(icon.ref) ? null : icon.ref);
+      if (!await display(job, src) && active(job)) fallback(job);
+      return;
+    }
+    if (icon.kind === 'letter' || source === 'letter' || validateUrl(shortcut.url)) { fallback(job); return; }
+    const page = new URL(shortcut.url), host = page.hostname, root = rootDomainOf(host), hosts = [...new Set([host, root])];
+    const cacheKey = 'fav:' + host, failKey = 'fail:' + host;
+    if (opts.force !== true) {
+      for (const domain of hosts) {
+        const cached = await idbRun('readonly', store => store.get('fav:' + domain), 'cache');
+        const record = cached.ok && cached.value;
+        if (!active(job)) return;
+        if (record && record.blob instanceof Blob && FAVICON_MIME.test(record.blob.type) && record.blob.size > 0 && record.blob.size <= 2 * 1024 * 1024 &&
+            Date.now() - record.updatedAt < 30 * 86400000 && await displayBlob(job, record.blob)) return;
+      }
+      if (!negativeCache.has(host)) {
+        const failed = await idbRun('readonly', store => store.get(failKey), 'cache');
+        if (failed.ok && failed.value) negativeCache.set(host, failed.value.updatedAt);
+      }
+      if (!active(job)) return;
+      if (Date.now() - negativeCache.get(host) < NEGATIVE_TTL) { fallback(job); return; }
+      negativeCache.delete(host);
+    }
+    let triedNetwork = false;
+    if (!active(job)) return;
+    if (Platform.isExtension && (cfg().shortcuts.originFetch || opts.fetchOrigin) && await Platform.hasOriginFetchPermission()) {
+      if (!active(job)) return;
+      triedNetwork = true;
+      const fetched = await Platform.fetchOriginFavicon(shortcut.url);
+      if (!active(job)) return;
+      if (fetched?.ok && FAVICON_MIME.test(fetched.mime) && typeof fetched.data === 'string' && fetched.data.length <= 1398104) {
+        const blob = new Blob([Uint8Array.from(atob(fetched.data), char => char.charCodeAt(0))], { type: fetched.mime });
+        if (await displayBlob(job, blob)) {
+          negativeCache.delete(host);
+          await idbRun('readwrite', store => { store.delete(failKey); store.put({ blob, updatedAt: Date.now() }, cacheKey); }, 'cache');
+          return;
+        }
+      }
+    }
+    const candidates = [];
+    if (source === 'auto' && Platform.isExtension) {
+      candidates.push(Platform.nativeFaviconUrl(shortcut.url, 64));
+      if (root !== host) candidates.push(Platform.nativeFaviconUrl('https://' + root + '/', 64));
+    } else if (!isPrivateHost(shortcut.url)) {
+      if (source === 'site') {
+        candidates.push(page.origin + '/favicon.ico');
+        if (root !== host) candidates.push('https://' + root + '/favicon.ico');
+      } else if (source === 'thirdparty') {
+        const settings = cfg().shortcuts;
+        for (const domain of hosts) {
+          const encoded = encodeURIComponent(domain);
+          if (settings.thirdPartyFavicon === 'faviconim') candidates.push('https://favicon.im/' + encoded + '?larger=true');
+          else if (settings.thirdPartyFavicon === 'iowen') candidates.push('https://api.iowen.cn/favicon/' + encoded + '.png');
+          else if (settings.thirdPartyFavicon === 'google') candidates.push('https://www.google.com/s2/favicons?domain=' + encoded + '&sz=64');
+          else if (settings.thirdPartyFavicon === 'duckduckgo') candidates.push('https://icons.duckduckgo.com/ip3/' + encoded + '.ico');
+          else if (settings.thirdPartyFavicon === 'custom') candidates.push(buildFaviconTemplateUrl(settings.customFaviconTemplate, domain === host ? shortcut.url : 'https://' + domain + '/'));
+        }
+        candidates.push(page.origin + '/favicon.ico');
+      }
+    }
+    for (const url of new Set(candidates.filter(Boolean))) {
+      if (!active(job)) return;
+      triedNetwork = true;
+      if (await display(job, url)) {
+        if (!active(job)) return;
+        negativeCache.delete(host);
+        await idbRun('readwrite', store => store.delete(failKey), 'cache');
+        void cacheRemoteImage(cacheKey, url, 2 * 1024 * 1024, job.controller.signal);
+        return;
+      }
+    }
+    if (!active(job)) return;
+    fallback(job);
+    if (triedNetwork) {
+      const updatedAt = Date.now(); negativeCache.set(host, updatedAt);
+      await idbRun('readwrite', store => store.put({ updatedAt }, failKey), 'cache');
+    }
   }
   function pump() {
     while (running.size < api.maxConcurrency && pending.length) {
@@ -401,7 +479,7 @@ const FaviconQueue = (() => {
     emit();
   }
   const api = {
-    maxConcurrency: 3,
+    maxConcurrency: 6,
     enqueue(shortcut, imgEl, avatarEl, opts = {}) {
       for (let index = pending.length - 1; index >= 0; index--) if (pending[index].img === imgEl) pending.splice(index, 1);
       for (const job of running) if (job.img === imgEl) { job.cancelled = true; job.controller.abort(); if (job.cancel) job.cancel(); }
@@ -409,9 +487,19 @@ const FaviconQueue = (() => {
       displayed.set(shortcut.id, job); pending.push(job); pump();
     },
     async refresh(shortcut) {
-      if (!validateUrl(shortcut.url)) await idbRun('readwrite', store => store.delete('fav:' + new URL(shortcut.url).origin), 'cache');
+      if (!validateUrl(shortcut.url)) {
+        const host = new URL(shortcut.url).hostname;
+        negativeCache.delete(host);
+        await idbRun('readwrite', store => { store.delete('fail:' + host); store.delete('fav:' + host); store.delete('fav:' + rootDomainOf(host)); }, 'cache');
+      }
       const job = displayed.get(shortcut.id);
       if (job) api.enqueue(shortcut, job.img, job.avatar, { ...job.opts, force: true });
+    },
+    async clearNegativeCache() {
+      negativeCache.clear();
+      const result = await idbRun('readonly', store => store.getAllKeys(), 'cache');
+      if (!result.ok) return result;
+      return idbRun('readwrite', store => { for (const key of result.value) if (typeof key === 'string' && key.startsWith('fail:')) store.delete(key); }, 'cache');
     },
     cancelAll() {
       generation++; pending.length = 0;

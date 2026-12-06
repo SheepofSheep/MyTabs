@@ -18,8 +18,11 @@ const LOCALE_OPTIONS = [
   { value: 'en', label: 'English' },
 ];
 const THIRD_PARTY_FAVICONS = [
-  { value: 'google', label: 'Google Favicon' },
-  { value: 'duckduckgo', label: 'DuckDuckGo Icons' },
+  { value: 'faviconim', label: 'favicon.im（免梯推荐）' },
+  { value: 'iowen', label: '一为图标（国内直连）' },
+  { value: 'google', label: 'Google' },
+  { value: 'duckduckgo', label: 'DuckDuckGo' },
+  { value: 'custom', label: '自定义接口' },
 ];
 /* 签名动作：箭头形状表示打开方式 */
 const MODE_ARROW = { current: 'arrow-right', new: 'arrow-up-right', background: 'arrow-bend' };

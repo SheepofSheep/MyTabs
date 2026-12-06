@@ -73,6 +73,32 @@ function validateUrl(raw) {
 const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return String(url); } };
 const normalizeUrl = url => { try { return new URL(url).href; } catch (e) { return String(url); } };
 
+function rootDomainOf(urlOrHost) {
+  let host = String(urlOrHost).toLowerCase();
+  if (host.includes('://')) {
+    try { host = new URL(host).hostname; } catch { return ''; }
+  }
+  host = host.replace(/^www\./, '');
+  if (host === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) return host;
+  const labels = host.split('.'), suffix = labels.slice(-2).join('.');
+  const multipart = ['com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'co.uk', 'org.uk', 'co.jp', 'ne.jp', 'or.jp', 'com.hk', 'com.tw', 'com.au', 'co.kr', 'com.sg', 'com.br', 'com.in', 'com.mx', 'co.nz', 'co.za'];
+  return labels.slice(multipart.includes(suffix) && labels.length >= 3 ? -3 : -2).join('.');
+}
+function validateFaviconTemplate(tpl) {
+  if (typeof tpl !== 'string') return '模板必须是字符串';
+  if (!tpl.trim()) return null;
+  if (tpl.length > 512) return '模板不能超过 512 字符';
+  if (/[\u0000-\u001F\u007F]/.test(tpl)) return '模板包含控制字符';
+  if (!tpl.includes('{host}') && !tpl.includes('{url}')) return '模板必须包含 {host} 或 {url}';
+  if (!/^https?:\/\//i.test(tpl)) return '模板必须使用固定的 http(s) 协议';
+  return validateUrl(tpl.split('{host}').join('example.com').split('{url}').join(encodeURIComponent('https://example.com/')));
+}
+function buildFaviconTemplateUrl(tpl, pageUrl) {
+  if (validateFaviconTemplate(tpl) || !tpl.trim() || validateUrl(pageUrl)) return null;
+  const url = tpl.split('{host}').join(encodeURIComponent(new URL(pageUrl).hostname)).split('{url}').join(encodeURIComponent(pageUrl));
+  return validateUrl(url) ? null : url;
+}
+
 function looksLikeDomain(input) {
   if (/\s/.test(input) || input.includes('@')) return false;
   let host = input.split(/[/?#]/)[0];
@@ -331,7 +357,7 @@ function defaultConfig() {
     search: { show: true, opacity: 100, width: 640, radius: 16, placeholder: '搜索，或输入网址', showEngine: true, engineDisplay: 'full', showGo: true, openMode: 'new' },
     engines: PureDeps.clone(PureDeps.ENGINE_DEFAULTS),
     defaultEngineId: 'bing',
-    shortcuts: { mode: 'hidden', openMode: 'new', iconSize: 48, iconRadius: 14, gap: 16, cols: 6, showNames: true, placement: 'auto', showGrid: true, labelColorMode: 'auto', labelColor: '#111316', labelBold: false, labelStroke: 'none', labelShadow: false, iconSource: 'auto', thirdPartyFavicon: 'google', fallbackStyle: 'emblem', items: PureDeps.clone(PureDeps.SHORTCUT_DEFAULTS) },
+    shortcuts: { mode: 'hidden', openMode: 'new', iconSize: 48, iconRadius: 14, gap: 16, cols: 6, showNames: true, placement: 'auto', showGrid: true, labelColorMode: 'auto', labelColor: '#111316', labelBold: false, labelStroke: 'none', labelShadow: false, iconSource: 'auto', thirdPartyFavicon: 'faviconim', customFaviconTemplate: '', originFetch: false, brandIcons: true, fallbackStyle: 'emblem', items: PureDeps.clone(PureDeps.SHORTCUT_DEFAULTS) },
     layout: { preset: 'minimal', search: { x: 0.5, y: 0.5, z: 1 }, clock: { x: 0.5, y: 0.3, z: 0 }, shortcuts: { x: 0.5, y: 0.78, z: 0 } },
     interactions: { blankClick: null, blankDblClick: null, blankRightClick: 'shortcuts.toggle', blankMiddleClick: null, keyFocus: 'search.focus', keyShortcuts: 'shortcuts.toggle', keySettings: 'settings.open', keySettingsMod: 'settings.open', keyTheme: 'theme.toggle', keyWallpaper: 'wallpaper.next' },
     extensions: {},
@@ -463,7 +489,10 @@ function sanitizeConfig(c) {
   sc.iconSize = Math.round(num(sc.iconSize, 32, 72, 48)); sc.iconRadius = Math.round(num(sc.iconRadius, 0, 24, 14));
   sc.gap = Math.round(num(sc.gap, 8, 32, 16)); sc.cols = Math.round(num(sc.cols, 3, 10, 6));
   sc.iconSource = oneOf(sc.iconSource, ['auto', 'letter', 'site', 'thirdparty'], 'auto');
-  sc.thirdPartyFavicon = oneOf(sc.thirdPartyFavicon, ['google', 'duckduckgo'], 'google');
+  sc.thirdPartyFavicon = oneOf(sc.thirdPartyFavicon, ['faviconim', 'iowen', 'google', 'duckduckgo', 'custom'], 'faviconim');
+  if (validateFaviconTemplate(sc.customFaviconTemplate)) sc.customFaviconTemplate = '';
+  sc.originFetch = sc.originFetch === true;
+  sc.brandIcons = sc.brandIcons !== false;
   sc.fallbackStyle = oneOf(sc.fallbackStyle, ['emblem', 'monogram', 'glyph'], 'emblem');
   sc.items = sanitizeItems(sc.items);
   c.layout.preset = oneOf(c.layout.preset, ['minimal', 'time', 'dock', 'custom'], 'minimal');
@@ -616,6 +645,7 @@ function parseFullBackup(raw) {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {
   LIMITS, validateUrl, validateWallpaperUrl, isPrivateHost, detectSuspiciousQuery, hostOf, normalizeUrl,
+  rootDomainOf, validateFaviconTemplate, buildFaviconTemplateUrl,
   looksLikeDomain, routeInput, buildSearchUrl, templateError, parseImport, planImport, applyPlan, exportShortcuts,
   defaultConfig, mergeConfig, pick, sanitizeItems, sanitizeEngines, sanitizeConfig, sanitizeJsonData,
   hexToRgb, rgbToHex, contrastStrokeForHex, resolveGridPositions, placeItemInGrid, resolveFreePositions, placeItemFree, tidyPositions,

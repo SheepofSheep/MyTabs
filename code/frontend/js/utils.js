@@ -188,6 +188,50 @@ function engineMark(engine, size = 18) {
   s.innerHTML = '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + (ICONS[mk] || ICONS.search) + '</svg>';
   return s;
 }
+
+/* 内置高频网站高清矢量图标（按主域匹配，0ms 离线秒开，涵盖 DeepSeek 开放平台等常见子域） */
+const SITE_BRANDS = {
+  'deepseek.com': { bg: '#4d6bfe', fg: '#ffffff', svg: '<path d="M5.2 13.6c1.2-4.2 5.4-6.9 9.5-5.8 1.5.4 2.7 1.2 3.5 2.3.5.7 1.4.4 1.6-.4-.1 2.2-.9 4.5-2.6 6.1-2.5 2.4-6.4 3.1-9.6 1.7-1.6-.7-2.8-2.1-2.4-3.9zm5.3-.8a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" fill="currentColor"/>' },
+  'openai.com': { bg: '#10a37f', fg: '#ffffff', svg: '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="2.7"/><path d="M12 4.5a3.5 3.5 0 0 1 3.5 3.5v4M18.5 8.2a3.5 3.5 0 0 1-1.3 4.8l-3.5 2M18.5 15.8a3.5 3.5 0 0 1-4.8 1.3l-3.5-2M12 19.5a3.5 3.5 0 0 1-3.5-3.5v-4M5.5 15.8a3.5 3.5 0 0 1 1.3-4.8l3.5-2M5.5 8.2a3.5 3.5 0 0 1 4.8-1.3l3.5 2"/></g>' },
+  'chatgpt.com': { alias: 'openai.com' },
+  'claude.ai': { bg: '#d97757', fg: '#ffffff', svg: '<path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3L6.3 17.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' },
+  'anthropic.com': { alias: 'claude.ai' },
+  'moonshot.cn': { bg: '#18191c', fg: '#ffffff', svg: '<path d="M15.8 5.2a7 7 0 1 0 3 12.9A6 6 0 0 1 15.8 5.2z" fill="currentColor"/><circle cx="17.2" cy="7.4" r="1.4" fill="#60a5fa"/>' },
+  'github.com': { bg: '#161b22', fg: '#ffffff', svg: ENGINE_BRAND_SVGS.github },
+  'gitee.com': { bg: '#c71d23', fg: '#ffffff', svg: '<path d="M12 4.5a7.5 7.5 0 1 0 7.5 7.5h-6.8a1.2 1.2 0 0 0-1.2 1.2v1.1a1.2 1.2 0 0 0 1.2 1.2h3.4a3.8 3.8 0 1 1-3.8-6.4h5.6A7.5 7.5 0 0 0 12 4.5z" fill="currentColor"/>' },
+  'bilibili.com': { bg: '#00a1d6', fg: '#ffffff', svg: '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4.5l2.5 2.5M15.5 4.5L13 7"/><rect x="3.8" y="7.2" width="16.4" height="11.6" rx="3.2"/><path d="M9.2 11.8v2.2M14.8 11.8v2.2"/></g>' },
+  'zhihu.com': { bg: '#0066ff', fg: '#ffffff', svg: '<text x="12" y="16.2" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="800" fill="currentColor">知</text>' },
+  'juejin.cn': { bg: '#1e80ff', fg: '#ffffff', svg: '<path d="M12 5.4l3 2.4-3 2.4-3-2.4zm0 5.4l5.6 4.4-5.6 4.4-5.6-4.4 1.6-1.3 4 3.2 4-3.2z" fill="currentColor"/>' },
+  'douban.com': { bg: '#00b51d', fg: '#ffffff', svg: '<text x="12" y="16.2" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="800" fill="currentColor">豆</text>' },
+  'weread.qq.com': { bg: '#1b88ee', fg: '#ffffff', svg: '<path d="M5 6.5h6a2 2 0 0 1 2 2V18a2 2 0 0 0-2-2H5V6.5zm14 0h-6a2 2 0 0 0-2 2V18a2 2 0 0 1 2-2h6V6.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
+  'xiaohongshu.com': { bg: '#ff2442', fg: '#ffffff', svg: '<text x="12" y="16" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="800" fill="currentColor">红</text>' },
+  'weibo.com': { bg: '#e6162d', fg: '#ffffff', svg: '<path d="M10.5 17.8c-3.5 0-6.2-1.8-6.2-4.2 0-1.6 1.1-3.4 3-4.8 2-1.5 4.2-1.9 4.8-1 .3.4.1 1.1-.1 1.6 1.7-.7 3.7-.4 4.2.7.4.8 0 1.7-.5 2.4 1.2.4 1.8 1.2 1.6 2.2-.3 1.8-3.1 3.1-6.8 3.1z" fill="currentColor"/><path d="M15.6 6.2a4.8 4.8 0 0 1 3.8 4.4M15.4 8.6a2.4 2.4 0 0 1 1.8 2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
+  'taobao.com': { bg: '#ff5000', fg: '#ffffff', svg: '<text x="12" y="16.2" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="800" fill="currentColor">淘</text>' },
+  'jd.com': { bg: '#e1251b', fg: '#ffffff', svg: '<text x="12" y="15.8" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="800" fill="currentColor">JD</text>' },
+  'aliyun.com': { bg: '#ff6a00', fg: '#ffffff', svg: '<path d="M7.5 8.5L4.5 12l3 3.5M16.5 8.5l3 3.5-3 3.5M9.5 12h5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' },
+  'tencent.com': { bg: '#0052d9', fg: '#ffffff', svg: '<path d="M6.5 16.5h10.8a3.2 3.2 0 0 0 .5-6.4A4.8 4.8 0 0 0 8.5 8.6a3.6 3.6 0 0 0-2 7.9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' },
+  'feishu.cn': { bg: '#3370ff', fg: '#ffffff', svg: '<path d="M5.5 7.2l13 4.8-5.4 2.3-2.5 4.7-1.6-6.2z" fill="currentColor"/>' },
+  'csdn.net': { bg: '#fc5531', fg: '#ffffff', svg: '<path d="M16.5 8.5A5.5 5.5 0 1 0 16.5 15.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' },
+  'youtube.com': { bg: '#ff0000', fg: '#ffffff', svg: '<path d="M10 8.5l6.5 3.5-6.5 3.5z" fill="currentColor"/>' },
+  'notion.so': { bg: '#18181b', fg: '#ffffff', svg: '<path d="M7.5 17V7.2l7.5 9.6V7.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+  'figma.com': { bg: '#1e1e1e', fg: '#ffffff', svg: '<circle cx="9.5" cy="7.5" r="2.5" fill="#f24e1e"/><circle cx="14.5" cy="7.5" r="2.5" fill="#ff7262"/><circle cx="9.5" cy="12" r="2.5" fill="#a259ff"/><circle cx="14.5" cy="12" r="2.5" fill="#1abcfe"/><circle cx="9.5" cy="16.5" r="2.5" fill="#0acf83"/>' },
+  'mozilla.org': { bg: '#1b1b1b', fg: '#ffffff', svg: '<path d="M5.5 16.5V8l3.5 5.5L12.5 8v8.5M15.5 16.5h3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
+  'stackoverflow.com': { bg: '#f48024', fg: '#ffffff', svg: '<path d="M6.5 14v4h11v-4M8.5 15.5h7M9 12.8l6.8 1.4M10.2 9.8l6.2 2.8M12.2 7l5.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  'music.163.com': { bg: '#d43c33', fg: '#ffffff', svg: '<circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 7.5v5.8a1.8 1.8 0 1 1-1.5-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  'google.com': { bg: '#ffffff', fg: '#4285f4', svg: ENGINE_BRAND_SVGS.google },
+  'baidu.com': { bg: '#2952e8', fg: '#ffffff', svg: '<g fill="currentColor"><ellipse cx="9.2" cy="6.6" rx="1.75" ry="2.45" transform="rotate(-10 9.2 6.6)"/><ellipse cx="14.8" cy="6.6" rx="1.75" ry="2.45" transform="rotate(10 14.8 6.6)"/><ellipse cx="5.4" cy="10.7" rx="1.65" ry="2.25" transform="rotate(-24 5.4 10.7)"/><ellipse cx="18.6" cy="10.7" rx="1.65" ry="2.25" transform="rotate(24 18.6 10.7)"/><path d="M12 10.6c-2.75 0-5.4 2.15-5.4 4.85 0 2.1 1.65 3.55 3.7 3.55.72 0 1.24-.22 1.7-.22s.98.22 1.7.22c2.05 0 3.7-1.45 3.7-3.55 0-2.7-2.65-4.85-5.4-4.85z"/></g>' },
+  'bing.com': { bg: '#008373', fg: '#ffffff', svg: '<path d="M6.4 3.2l3.7 1.35v11.1l5.15-2.95-2.55-1.2-1.55-3.85 7.95 2.8v4.05l-8.95 5.2-3.75-2.05V3.2z" fill="currentColor"/>' },
+  'v2ex.com': { bg: '#202124', fg: '#ffffff', svg: '<path d="M6.5 7.5L12 17l5.5-9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' },
+};
+function siteBrandSpec(urlOrHost) {
+  const host = String(urlOrHost || '').toLowerCase().replace(/^www\./, '');
+  let spec = SITE_BRANDS[host];
+  if (!spec && typeof rootDomainOf === 'function') {
+    spec = SITE_BRANDS[rootDomainOf(host)];
+  }
+  if (spec && spec.alias) spec = SITE_BRANDS[spec.alias];
+  return spec || null;
+}
 function icon(name, size = 18) {
   const s = document.createElement('span');
   s.className = 'icon';
